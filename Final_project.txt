@@ -1,0 +1,74 @@
+1. 
+create schema pandemic;
+use pandemic;
+select * from infectious_cases;
+2.
+use pandemic;
+
+create table entities (
+    id int auto_increment primary key,
+    name_entity varchar(50),
+    code varchar(50)
+);
+
+insert into entities(name_entity, code)
+select distinct entity, code
+from infectious_cases;
+
+alter table infectious_cases
+add column entity_id int;
+
+update infectious_cases as ic
+join entities as e
+on ic.entity = e.name_entity
+and ic.code = e.code
+set ic.entity_id = e.id;
+
+alter table infectious_cases
+drop column entity,
+drop column code;
+
+alter table infectious_cases
+add foreign key (entity_id)
+references entities(id);
+
+select count(*) from infectious_cases;
+
+3.
+select e.name_entity,e.code,
+avg(cast(ic.Number_rabies as unsigned)) as avg_rabies,
+min(cast(ic.Number_rabies as unsigned)) as min_rabies,
+max(cast(ic.Number_rabies as unsigned)) as max_rabies,
+sum(cast(ic.Number_rabies as unsigned)) as sum_rabies from infectious_cases ic
+
+join entities e
+on ic.entity_id = e.id
+where ic.Number_rabies != ''
+group by e.name_entity, e.code
+order by avg_rabies desc
+limit 10;
+
+4.
+SELECT Year, str_to_date(concat(Year,'-01-01'), '%Y-%m-%d') as start_of_year, curdate() as current_date,
+timestampdiff( year,str_to_date(concat(Year,'-01-01'), '%Y-%m-%d'),curdate()) as year_diff
+from infectious_cases;
+
+5.
+DELIMITER //
+
+CREATE FUNCTION year_difference(input_year INT)
+RETURNS INT
+DETERMINISTIC
+BEGIN
+    RETURN TIMESTAMPDIFF(
+        YEAR,
+        STR_TO_DATE(CONCAT(input_year,'-01-01'), '%Y-%m-%d'),
+        CURDATE()
+    );
+END //
+
+DELIMITER ;
+
+SELECT Year,
+       year_difference(Year) AS diff_years
+FROM infectious_cases;
